@@ -1,98 +1,238 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native";
+import { useRouter } from "expo-router";
+import { useRecipes } from "../context/RecipeContext";
+import { auth } from "../config/firebase";
+import { useTheme } from "../context/ThemeContext";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+export default function Home() {
+  const router = useRouter();
+  const { recipes, favorites, toggleFavorite } = useRecipes();
+  const currentUser = auth.currentUser;
+  const { colors } = useTheme();
 
-export default function HomeScreen() {
+  // 🔥 IMPROVED TRENDING LOGIC
+  const userRecipes = recipes.filter((r) => !r.isSeeded);
+  const seededRecipes = recipes.filter((r) => r.isSeeded);
+
+  const shuffledUser = [...userRecipes].sort(() => Math.random() - 0.5);
+  const shuffledSeeded = [...seededRecipes].sort(() => Math.random() - 0.5);
+
+  const trending = [...shuffledUser, ...shuffledSeeded].slice(0, 6);
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      showsVerticalScrollIndicator={false}
+    >
+      <Text style={[styles.heading, { color: colors.text }]}>
+        Trending Recipes
+      </Text>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {recipes.length === 0 ? (
+        <Text style={[styles.empty, { color: colors.subText }]}>
+          No recipes yet 🍳
+        </Text>
+      ) : (
+        trending.map((item) => (
+          <View
+            key={item.id}
+            style={[styles.card, { backgroundColor: colors.card }]}
+          >
+            {/* USER ROW */}
+            <TouchableOpacity
+              style={styles.userRow}
+              onPress={() =>
+                router.push({
+                  pathname: "/user/[id]",
+                  params: { id: item.userId },
+                })
+              }
+            >
+              <Image
+                source={{
+                  uri:
+                    item.userImage ||
+                    "https://via.placeholder.com/100",
+                }}
+                style={styles.avatar}
+              />
+              <Text style={[styles.username, { color: colors.text }]}>
+                @{item.username || "user"}
+              </Text>
+            </TouchableOpacity>
+
+            {/* IMAGE */}
+            <View>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() =>
+                  router.push({
+                    pathname: "/recipe/[id]",
+                    params: { id: item.id },
+                  })
+                }
+              >
+                <Image source={{ uri: item.image }} style={styles.image} />
+              </TouchableOpacity>
+
+              {/* ❤️ */}
+              <TouchableOpacity
+                style={[styles.heart, { backgroundColor: colors.card }]}
+                onPress={() => toggleFavorite(item.id)}
+              >
+                <Text style={styles.heartText}>
+                  {favorites.includes(item.id) ? "❤️" : "🤍"}
+                </Text>
+              </TouchableOpacity>
+
+              {/* ✏️ */}
+              {item.userId === currentUser?.uid && (
+                <TouchableOpacity
+                  style={[styles.editIcon, { backgroundColor: colors.card }]}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/edit/[id]",
+                      params: { id: item.id },
+                    })
+                  }
+                >
+                  <Text>✏️</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* TEXT */}
+            <View style={styles.cardContent}>
+              <Text style={styles.title}>{item.title}</Text>
+
+              <Text
+                style={[styles.desc, { color: colors.subText }]}
+                numberOfLines={2}
+              >
+                {item.description}
+              </Text>
+
+              <View style={styles.timeContainer}>
+                <Text style={[styles.time, { color: colors.text }]}>
+                  ⏱ {item.time}
+                </Text>
+              </View>
+            </View>
+          </View>
+        ))
+      )}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 16,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+
+  heading: {
+    fontSize: 26,
+    fontFamily: "Poppins_700Bold",
+    marginTop: 20,
+    marginBottom: 16,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+
+  card: {
+    borderRadius: 20,
+    marginBottom: 16,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOpacity: 0.06,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 3,
+  },
+
+  userRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 10,
+  },
+
+  avatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    marginRight: 8,
+  },
+
+  username: {
+    fontFamily: "Poppins_500Medium",
+  },
+
+  image: {
+    width: "100%",
+    height: 180,
+  },
+
+  heart: {
+    position: "absolute",
+    top: 12,
+    right: 12,
+    padding: 8,
+    borderRadius: 25,
+    shadowColor: "#000",
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+
+  editIcon: {
+    position: "absolute",
+    top: 12,
+    right: 60,
+    padding: 6,
+    borderRadius: 20,
+  },
+
+  heartText: {
+    fontSize: 18,
+  },
+
+  cardContent: {
+    padding: 15,
+  },
+
+  title: {
+    fontSize: 18,
+    fontFamily: "Poppins_600SemiBold",
+    color: "#C0392B",
+  },
+
+  desc: {
+    marginTop: 6,
+    fontSize: 14,
+    fontFamily: "Poppins_400Regular",
+    lineHeight: 20,
+  },
+
+  timeContainer: {
+    marginTop: 10,
+  },
+
+  time: {
+    fontSize: 13,
+    fontFamily: "Poppins_500Medium",
+  },
+
+  empty: {
+    marginTop: 60,
+    textAlign: "center",
+    fontSize: 15,
+    fontFamily: "Poppins_400Regular",
   },
 });
