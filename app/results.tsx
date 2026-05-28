@@ -61,14 +61,22 @@ export default function Results() {
 
       // ✅ MERGE LOCAL + API
       const combined = [
-        ...matchedLocalRecipes.map((r) => ({
-          ...r,
-          isLocal: true,
-          usedIngredientCount: parsedIngredients.length,
-          missedIngredientCount: 0,
-        })),
-        ...apiRecipes,
-      ];
+  ...matchedLocalRecipes.map((r) => {
+    const usedCount = parsedIngredients.filter((ing: string) =>
+      r.description.toLowerCase().includes(ing.toLowerCase())
+    ).length;
+
+    return {
+      ...r,
+      isLocal: true,
+      usedIngredientCount: usedCount,
+      missedIngredientCount:
+        parsedIngredients.length - usedCount,
+    };
+  }),
+
+  ...apiRecipes,
+];
 
       setRecipes(combined);
     } catch (err) {

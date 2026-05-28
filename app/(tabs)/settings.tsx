@@ -7,19 +7,27 @@ import {
 } from "react-native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
+import { signOut } from "firebase/auth";
+import { auth } from "../config/firebase";
 
-import { useTheme } from "../context/ThemeContext"; // ✅ ADDED
+import { useTheme } from "../context/ThemeContext"; 
 
 export default function Settings() {
   const router = useRouter();
 
-  const { dark, toggleTheme, colors } = useTheme(); // ✅ FIXED
+  const { dark, toggleTheme, colors } = useTheme(); 
 
   const [privateAccount, setPrivateAccount] = useState(false);
 
-  const handleLogout = () => {
-    router.replace("/");
-  };
+  const handleLogout = async () => {
+  try {
+    await signOut(auth);
+
+    router.replace("/login");
+  } catch (error) {
+    console.log("Logout error:", error);
+  }
+};
 
   return (
     <View
@@ -47,19 +55,8 @@ export default function Settings() {
             Dark Mode
           </Text>
           <Switch
-            value={dark}              // ✅ FIXED
-            onValueChange={toggleTheme} // ✅ FIXED
-          />
-        </View>
-
-        {/* PRIVATE ACCOUNT */}
-        <View style={styles.itemRow}>
-          <Text style={[styles.itemText, { color: colors.text }]}>
-            Private Account
-          </Text>
-          <Switch
-            value={privateAccount}
-            onValueChange={setPrivateAccount}
+            value={dark}              
+            onValueChange={toggleTheme} 
           />
         </View>
 
